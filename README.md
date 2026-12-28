@@ -21,6 +21,6 @@ Publique o index.html em qualquer hospedagem estática (GitHub Pages, Netlify) e
 
 ## Controles
 
-Celular: o joystick move a barra (e troca de barra, empurrando para o lado). O botão redondo é a manivela: sentido horário bate para frente, anti-horário bate para trás, e um toque rápido dá um chute.
+Celular: o joystick move a barra (a barra mais perto da bola é escolhida sozinha). O botão Chutar bate para frente e o botãozinho Trás bate para trás. No modo 2 jogadores, cada lado tem os seus controles e o joystick também troca de barra, empurrando para o lado.
 
 Computador: o mouse move a barra, clique esquerdo bate para frente e o direito para trás. Teclado: W/S move, A/D troca de barra, espaço bate para frente e E para trás. No modo 2 jogadores, o segundo usa as setas, Enter (frente) e Shift (trás).

@@ -65,12 +65,27 @@ body.touch .pad{min-height:170px}
  body.touch .crank{width:104px;height:104px}
  body.touch[data-mode=local] .crank{width:88px;height:88px}
 }
+
+.btns{display:flex;align-items:flex-end;gap:12px}
+.atk{width:100px;height:100px;border-radius:50%;padding:0;font:700 16px system-ui,sans-serif;background:#fff;color:#111;border:2px solid rgba(127,127,127,.5);box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
+.atk.small{width:60px;height:60px;font-size:12px;opacity:.9}
+.atk:active{transform:scale(.93)}
+[data-mode=local] .atk{width:84px;height:84px}
+[data-mode=local] .atk.small{width:54px;height:54px}
+[data-mode=local] #kA,[data-mode=local] #tA{background:#3b82f6;color:#fff}
+[data-mode=local] #kB,[data-mode=local] #tB{background:#ef4a36;color:#fff}
+@media (orientation:landscape){
+ body.touch .atk{width:104px;height:104px}
+ body.touch .atk.small{width:62px;height:62px}
+ body.touch[data-mode=local] .atk{width:84px;height:84px}
+ body.touch[data-mode=local] .atk.small{width:54px;height:54px}
+}
 </style>
 </head>
 <body>
 <div class="score"><span class="b">Azul <b id="sb">0</b></span><span>×</span><span class="r"><b id="sr">0</b> Vermelho</span></div>
 <main class="play">
-<section class="pad" id="padL"><div class="crank loc" id="kA"><i></i></div><div class="stick" id="sA"><i></i></div></section>
+<section class="pad" id="padL"><div class="btns loc"><button class="atk small" id="tA">Trás</button><button class="atk" id="kA">Chutar</button></div><div class="stick" id="sA"><i></i></div></section>
 <div class="stage" id="stage"><div class="cw" id="cw">
 <canvas id="c"></canvas>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
@@ -80,7 +95,7 @@ body.touch .pad{min-height:170px}
 <div class="row"><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
 </div>
 </div></div>
-<section class="pad" id="padR"><div class="crank" id="kB"><i></i></div><div class="stick loc" id="sB"><i></i></div></section>
+<section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div><div class="stick loc" id="sB"><i></i></div></section>
 </main>
 <p class="hint" id="hint"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -106,11 +121,11 @@ function fit(){
  cw.style.width=w+'px';cw.style.height=h+'px';
  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
  const mv=portrait?'Joystick: para os lados move a barra, para cima ou para baixo troca de barra.':'Joystick: para cima ou para baixo move a barra, para os lados troca de barra.';
- $('hint').textContent=document.body.classList.contains('touch')?mv+' Gire o botão redondo como uma manivela: sentido horário bate para frente, anti-horário bate para trás. Um toque rápido dá um chute.':DESK;
+ $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':DESK;
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
 function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
-const TOUCHMSG='Joystick à esquerda move a barra (a barra mais perto da bola é escolhida sozinha). Manivela à direita: gire no sentido horário para bater para frente e no anti-horário para trás. Jogue com o celular deitado!';
+const TOUCHMSG='Joystick à esquerda move a barra (a mais perto da bola é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
 function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
@@ -265,19 +280,12 @@ function draw(){
  rods.forEach(r=>men(r,false));
  if(state==='goal'){cx.save();cx.translate(400,240);if(portrait)cx.rotate(Math.PI/2);cx.fillStyle='#fff';cx.font='64px Bungee,Impact,sans-serif';cx.textAlign='center';cx.fillText('GOL!',0,18);cx.restore()}
 }
-function upCranks(){
- [['kA',()=>cur],['kB',()=>mode==='local'?cur2:cur]].forEach(([id,get])=>{
-  const el=$(id);if(!el.offsetWidth)return;
-  if(!cHeld[id])cOff[id]=wrap(cOff[id]*.85);
-  el.firstElementChild.style.transform='rotate('+(get().th+cOff[id])+'rad) translateY(-'+(el.offsetWidth/2-24)+'px)';
- });
-}
 let last=0,acc=0;
 function loop(t){
  if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;
  const dt=Math.min(.1,(t-last)/1000||0);last=t;acc+=dt;
  while(acc>=1/60){step();acc-=1/60}
- net();draw();upCranks();requestAnimationFrame(loop);
+ net();draw();requestAnimationFrame(loop);
 }
 function pos(e){const q=cv.getBoundingClientRect(),u=(e.clientX-q.left)/q.width,v=(e.clientY-q.top)/q.height;return portrait?[W-v*W,u*H]:[u*W,v*H]}
 function nearest(list,x){let b=list[0],bd=1e9;list.forEach(r=>{const d=Math.abs(r.x-x);if(d<bd){bd=d;b=r}});return b}
@@ -315,7 +323,7 @@ function stick(el,v,zone){
  }
  z.addEventListener('pointerdown',e=>{
   if(id!==null)return;
-  if(e.target.closest&&e.target.closest('.crank'))return;
+  if(e.target.closest&&e.target.closest('.atk'))return;
   const inEl=el.contains(e.target);
   if(!inEl&&mode==='local')return;
   if(!inEl){fl=true;el.classList.add('fl');el.style.left=e.clientX+'px';el.style.top=e.clientY+'px'}
@@ -333,35 +341,15 @@ function stickTick(){
  [0,1].forEach(i=>{
   const v=vec[i];if(!v.x&&!v.y){arm[i]=true;return}
   const mv=portrait?v.x:v.y,sv=portrait?-v.y:v.x,t=i?cur2:cur,list=i?red:mine();
-  if(Math.abs(mv)>.15){t.o+=mv*6;clampO(t)}
+  if(Math.abs(mv)>.12){t.o+=Math.sign(mv)*Math.pow(Math.abs(mv),1.4)*7;clampO(t)}
   if(Math.abs(sv)<.35)arm[i]=true;
-  else if(arm[i]&&Math.abs(sv)>.7){arm[i]=false;const n=sw(list,t,Math.sign(sv));autoUntil=performance.now()+1800;if(i)cur2=n;else cur=n}
+  else if(mode==='local'&&arm[i]&&Math.abs(sv)>.7){arm[i]=false;const n=sw(list,t,Math.sign(sv));autoUntil=performance.now()+1800;if(i)cur2=n;else cur=n}
  });
 }
 // manivela: girar o botão gira a barra; o sentido define bater para frente ou para trás
-const wrap=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a};
-const cOff={kA:0,kB:0},cHeld={kA:false,kB:false};
-function crank(el,get){
- const nm=el.id;let id=null,last=0,rod=null,mvd=0,t0=0;
- const ang=e=>{const q=el.getBoundingClientRect();return Math.atan2(e.clientY-(q.top+q.height/2),e.clientX-(q.left+q.width/2))};
- el.addEventListener('pointerdown',e=>{
-  e.preventDefault();id=e.pointerId;el.setPointerCapture(id);last=ang(e);
-  rod=get();rod.held=true;rod.mf=0;mvd=0;t0=performance.now();
-  cHeld[nm]=true;cOff[nm]=wrap(last+Math.PI/2-rod.th);
- });
- el.addEventListener('pointermove',e=>{
-  if(e.pointerId!==id||!rod)return;
-  const a=ang(e);let d=a-last;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;
-  last=a;mvd+=Math.abs(d);rod.th+=d;
- });
- const end=e=>{
-  if(e.pointerId!==id)return;id=null;cHeld[nm]=false;
-  if(rod){rod.held=false;if(mvd<.2&&performance.now()-t0<300)swing(rod,1)}rod=null;
- };
- el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-}
-crank($('kA'),()=>cur);
-crank($('kB'),()=>mode==='local'?cur2:cur);
+const press=(id,get,d)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();if(live())swing(get(),d)});
+press('kA',()=>cur,1);press('tA',()=>cur,-1);
+press('kB',()=>mode==='local'?cur2:cur,1);press('tB',()=>mode==='local'?cur2:cur,-1);
 if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch');
 document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>{
  const m=b.dataset.m;
