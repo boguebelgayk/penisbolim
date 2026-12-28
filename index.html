@@ -97,13 +97,18 @@ body.touch .pad button{pointer-events:auto}
  body.touch #dzL{left:0}
  body.touch #dzR{right:0}
 }
+
+.dpad{display:none;width:148px;height:148px;touch-action:none;user-select:none;-webkit-user-select:none;opacity:.82;flex:none}
+.dpad svg{width:100%;height:100%;display:block;pointer-events:none}
+.dpad .cr{fill:#111}.dpad .tri,.dpad .hub{fill:#fff}
+.dpad[data-dir=up] .tu,.dpad[data-dir=down] .td,.dpad[data-dir=left] .tl,.dpad[data-dir=right] .tr{fill:#3b82f6}
+body.touch .dpad{display:block;pointer-events:auto}
 </style>
 </head>
 <body>
 <div class="score"><span class="b">Azul <b id="sb">0</b></span><span>×</span><span class="r"><b id="sr">0</b> Vermelho</span></div>
 <main class="play">
-<div class="dz" id="dzL"></div><div class="dz" id="dzR"></div>
-<section class="pad" id="padL"><div class="btns loc"><button class="atk small" id="tA">Trás</button><button class="atk" id="kA">Chutar</button></div></section>
+<section class="pad" id="padL"><div class="dpad" id="dp" data-dir=""><svg viewBox="0 0 512 512" aria-hidden="true"><rect class="cr" x="172" y="0" width="168" height="512" rx="36"/><rect class="cr" x="0" y="172" width="512" height="168" rx="36"/><circle class="hub" cx="256" cy="256" r="58"/><polygon class="tri tu" points="256,45 205,115 307,115"/><polygon class="tri td" points="256,467 205,397 307,397"/><polygon class="tri tl" points="45,256 115,205 115,307"/><polygon class="tri tr" points="467,256 397,205 397,307"/></svg></div></section>
 <div class="stage" id="stage"><div class="cw" id="cw">
 <canvas id="c"></canvas>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
@@ -138,12 +143,12 @@ function fit(){
  const w=Math.max(120,Math.min(bw,bh*asp)),h=w/asp;
  cw.style.width=w+'px';cw.style.height=h+'px';
  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
- const mv=portrait?'Arraste o dedo para os lados na parte de baixo da tela para mover a barra.':'Arraste o dedo para cima e para baixo na metade esquerda da tela para mover a barra.';
+ const mv=portrait?'Direcional: esquerda e direita movem a barra, cima e baixo trocam de barra.':'Direcional: cima e baixo movem a barra, esquerda e direita trocam de barra.';
  $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':DESK;
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
 function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
-const TOUCHMSG='Arraste o dedo na metade esquerda da tela para mover a barra (a mais perto da bola é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
+const TOUCHMSG='Direcional à esquerda: cima e baixo movem a barra, esquerda e direita trocam de barra (a mais perto da bola também é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
 function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
@@ -202,20 +207,20 @@ function collide(r){
  }
 }
 function autoSel(){
- if(!document.body.classList.contains('touch')||!live())return;
+ if(!document.body.classList.contains('touch')||!live()||performance.now()<autoUntil)return;
  const pick=(c,list)=>{let best=c,bd=Math.abs(c.x-ball.x)-24;list.forEach(r=>{const d=Math.abs(r.x-ball.x);if(d<bd){bd=d;best=r}});return best};
  cur=pick(cur,mine());
  if(mode==='local')cur2=pick(cur2,red);
 }
-function dragApply(){
- [[0,cur],[1,cur2]].forEach(([i,r])=>{
-  if(dragT[i]===null)return;
-  const m=rng(r),t=Math.max(-m,Math.min(m,dragT[i])),d=t-r.o;
-  r.o+=Math.max(-16,Math.min(16,d));
- });
+function dpadApply(){
+ let mv=0,sd=0;
+ if(portrait){mv=dpDir==='right'?1:dpDir==='left'?-1:0;sd=dpDir==='up'?1:dpDir==='down'?-1:0}
+ else{mv=dpDir==='down'?1:dpDir==='up'?-1:0;sd=dpDir==='right'?1:dpDir==='left'?-1:0}
+ if(mv){dpHold++;cur.o+=mv*(3+Math.min(5,dpHold/6));clampO(cur)}else dpHold=0;
+ if(sd){swHold++;if(swHold===1||(swHold>20&&(swHold-20)%15===0)){cur=sw(mine(),cur,sd);autoUntil=performance.now()+2500}}else swHold=0;
 }
 function inputs(){
- autoSel();dragApply();
+ autoSel();dpadApply();
  const lc=mode==='local';
  if(keys.w||(!lc&&keys.ArrowUp))cur.o-=5;
  if(keys.s||(!lc&&keys.ArrowDown))cur.o+=5;
@@ -336,25 +341,23 @@ addEventListener('keydown',e=>{
  if(live()&&(k===' '||k.startsWith('Arrow')||k==='Enter'))e.preventDefault();
 });
 addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
-// arrastar o dedo move a barra, como o mouse no computador
-let autoUntil=0;const dragT=[null,null];
-function fy(e,zone){
- const q=cv.getBoundingClientRect();
- if(portrait){const z=mode==='local'?zone.getBoundingClientRect():q;return(e.clientX-z.left)/z.width*H}
- return(e.clientY-q.top)/q.height*H;
+// direcional: cima e baixo movem a barra, esquerda e direita trocam de barra
+let autoUntil=0,dpDir='',dpHold=0,swHold=0,dpId=null;
+const dp=$('dp');
+function dpRead(e){
+ const q=dp.getBoundingClientRect(),dx=e.clientX-(q.left+q.width/2),dy=e.clientY-(q.top+q.height/2);
+ if(Math.hypot(dx,dy)<q.width*.09)return'';
+ return Math.abs(dy)>=Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right');
 }
-function dragZone(el,i){
- let id=null;
- el.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;el.setPointerCapture(id);dragT[i]=fy(e,el)-240});
- el.addEventListener('pointermove',e=>{if(e.pointerId===id)dragT[i]=fy(e,el)-240});
- const end=e=>{if(e.pointerId===id){id=null;dragT[i]=null}};
- el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-}
-dragZone($('dzL'),0);dragZone($('dzR'),1);
+function dpSet(d){dpDir=d;dp.dataset.dir=d}
+dp.addEventListener('pointerdown',e=>{if(dpId!==null)return;e.preventDefault();dpId=e.pointerId;dp.setPointerCapture(dpId);dpSet(dpRead(e))});
+dp.addEventListener('pointermove',e=>{if(e.pointerId===dpId)dpSet(dpRead(e))});
+const dpEnd=e=>{if(e.pointerId===dpId){dpId=null;dpSet('')}};
+dp.addEventListener('pointerup',dpEnd);dp.addEventListener('pointercancel',dpEnd);
 const press=(id,get,d)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();if(live())swing(get(),d)});
-press('kA',()=>cur,1);press('tA',()=>cur,-1);
 press('kB',()=>mode==='local'?cur2:cur,1);press('tB',()=>mode==='local'?cur2:cur,-1);
 if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch');
+if(document.body.classList.contains('touch')){const lb=document.querySelector('#menu [data-m=local]');if(lb)lb.hidden=true}
 document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>{
  const m=b.dataset.m;
  if(m==='online'){showOv('Online','Crie uma sala e passe o código para a outra pessoa, ou entre com o código que você recebeu.',{onl:1,back:1});return}
