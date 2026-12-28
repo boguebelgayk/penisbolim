@@ -80,12 +80,30 @@ body.touch .pad{min-height:170px}
  body.touch[data-mode=local] .atk{width:84px;height:84px}
  body.touch[data-mode=local] .atk.small{width:54px;height:54px}
 }
+
+.dz{display:none;touch-action:none}
+body.touch #dzL{display:block}
+body.touch[data-mode=local] #dzR{display:block}
+body.touch .pad{pointer-events:none}
+body.touch .pad button{pointer-events:auto}
+@media (orientation:portrait){
+ body.touch #dzL{grid-area:2/1/3/3;z-index:1}
+ body.touch[data-mode=local] #dzL{grid-area:2/1/3/2}
+ body.touch #dzR{grid-area:2/2/3/3;z-index:1}
+ body.touch .pad{z-index:2}
+}
+@media (orientation:landscape){
+ body.touch .dz{position:absolute;top:0;bottom:0;width:50%;z-index:3}
+ body.touch #dzL{left:0}
+ body.touch #dzR{right:0}
+}
 </style>
 </head>
 <body>
 <div class="score"><span class="b">Azul <b id="sb">0</b></span><span>×</span><span class="r"><b id="sr">0</b> Vermelho</span></div>
 <main class="play">
-<section class="pad" id="padL"><div class="btns loc"><button class="atk small" id="tA">Trás</button><button class="atk" id="kA">Chutar</button></div><div class="stick" id="sA"><i></i></div></section>
+<div class="dz" id="dzL"></div><div class="dz" id="dzR"></div>
+<section class="pad" id="padL"><div class="btns loc"><button class="atk small" id="tA">Trás</button><button class="atk" id="kA">Chutar</button></div></section>
 <div class="stage" id="stage"><div class="cw" id="cw">
 <canvas id="c"></canvas>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
@@ -95,7 +113,7 @@ body.touch .pad{min-height:170px}
 <div class="row"><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
 </div>
 </div></div>
-<section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div><div class="stick loc" id="sB"><i></i></div></section>
+<section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div></section>
 </main>
 <p class="hint" id="hint"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -120,12 +138,12 @@ function fit(){
  const w=Math.max(120,Math.min(bw,bh*asp)),h=w/asp;
  cw.style.width=w+'px';cw.style.height=h+'px';
  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
- const mv=portrait?'Joystick: para os lados move a barra, para cima ou para baixo troca de barra.':'Joystick: para cima ou para baixo move a barra, para os lados troca de barra.';
+ const mv=portrait?'Arraste o dedo para os lados na parte de baixo da tela para mover a barra.':'Arraste o dedo para cima e para baixo na metade esquerda da tela para mover a barra.';
  $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':DESK;
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
 function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
-const TOUCHMSG='Joystick à esquerda move a barra (a mais perto da bola é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
+const TOUCHMSG='Arraste o dedo na metade esquerda da tela para mover a barra (a mais perto da bola é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
 function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
@@ -184,13 +202,20 @@ function collide(r){
  }
 }
 function autoSel(){
- if(!document.body.classList.contains('touch')||mode==='local'||!live()||cur.held||performance.now()<autoUntil)return;
- let best=cur,bd=Math.abs(cur.x-ball.x)-24;
- mine().forEach(r=>{const d=Math.abs(r.x-ball.x);if(d<bd){bd=d;best=r}});
- cur=best;
+ if(!document.body.classList.contains('touch')||!live())return;
+ const pick=(c,list)=>{let best=c,bd=Math.abs(c.x-ball.x)-24;list.forEach(r=>{const d=Math.abs(r.x-ball.x);if(d<bd){bd=d;best=r}});return best};
+ cur=pick(cur,mine());
+ if(mode==='local')cur2=pick(cur2,red);
+}
+function dragApply(){
+ [[0,cur],[1,cur2]].forEach(([i,r])=>{
+  if(dragT[i]===null)return;
+  const m=rng(r),t=Math.max(-m,Math.min(m,dragT[i])),d=t-r.o;
+  r.o+=Math.max(-16,Math.min(16,d));
+ });
 }
 function inputs(){
- stickTick();autoSel();
+ autoSel();dragApply();
  const lc=mode==='local';
  if(keys.w||(!lc&&keys.ArrowUp))cur.o-=5;
  if(keys.s||(!lc&&keys.ArrowDown))cur.o+=5;
@@ -311,42 +336,21 @@ addEventListener('keydown',e=>{
  if(live()&&(k===' '||k.startsWith('Arrow')||k==='Enter'))e.preventDefault();
 });
 addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
-// joystick: move a barra e troca de barra
-const vec=[{x:0,y:0},{x:0,y:0}],arm=[true,true];let autoUntil=0;
-function stick(el,v,zone){
- const knob=el.firstElementChild,z=zone||el;let id=null,fl=false;
- function set(e){
-  const q=el.getBoundingClientRect(),r=q.width/2-knob.offsetWidth/2;
-  let dx=e.clientX-(q.left+q.width/2),dy=e.clientY-(q.top+q.height/2);
-  const d=Math.hypot(dx,dy);if(d>r){dx*=r/d;dy*=r/d}
-  knob.style.transform='translate('+dx+'px,'+dy+'px)';v.x=dx/r;v.y=dy/r;
- }
- z.addEventListener('pointerdown',e=>{
-  if(id!==null)return;
-  if(e.target.closest&&e.target.closest('.atk'))return;
-  const inEl=el.contains(e.target);
-  if(!inEl&&mode==='local')return;
-  if(!inEl){fl=true;el.classList.add('fl');el.style.left=e.clientX+'px';el.style.top=e.clientY+'px'}
-  e.preventDefault();id=e.pointerId;z.setPointerCapture(id);set(e);
- });
- z.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)});
- const end=e=>{
-  if(e.pointerId!==id)return;id=null;knob.style.transform='';v.x=0;v.y=0;
-  if(fl){fl=false;el.classList.remove('fl');el.style.left='';el.style.top=''}
- };
- z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);
+// arrastar o dedo move a barra, como o mouse no computador
+let autoUntil=0;const dragT=[null,null];
+function fy(e,zone){
+ const q=cv.getBoundingClientRect();
+ if(portrait){const z=mode==='local'?zone.getBoundingClientRect():q;return(e.clientX-z.left)/z.width*H}
+ return(e.clientY-q.top)/q.height*H;
 }
-stick($('sA'),vec[0],$('padL'));stick($('sB'),vec[1]);
-function stickTick(){
- [0,1].forEach(i=>{
-  const v=vec[i];if(!v.x&&!v.y){arm[i]=true;return}
-  const mv=portrait?v.x:v.y,sv=portrait?-v.y:v.x,t=i?cur2:cur,list=i?red:mine();
-  if(Math.abs(mv)>.12){t.o+=Math.sign(mv)*Math.pow(Math.abs(mv),1.4)*7;clampO(t)}
-  if(Math.abs(sv)<.35)arm[i]=true;
-  else if(mode==='local'&&arm[i]&&Math.abs(sv)>.7){arm[i]=false;const n=sw(list,t,Math.sign(sv));autoUntil=performance.now()+1800;if(i)cur2=n;else cur=n}
- });
+function dragZone(el,i){
+ let id=null;
+ el.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;el.setPointerCapture(id);dragT[i]=fy(e,el)-240});
+ el.addEventListener('pointermove',e=>{if(e.pointerId===id)dragT[i]=fy(e,el)-240});
+ const end=e=>{if(e.pointerId===id){id=null;dragT[i]=null}};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 }
-// manivela: girar o botão gira a barra; o sentido define bater para frente ou para trás
+dragZone($('dzL'),0);dragZone($('dzR'),1);
 const press=(id,get,d)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();if(live())swing(get(),d)});
 press('kA',()=>cur,1);press('tA',()=>cur,-1);
 press('kB',()=>mode==='local'?cur2:cur,1);press('tB',()=>mode==='local'?cur2:cur,-1);
