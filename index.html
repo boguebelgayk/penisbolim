@@ -116,7 +116,7 @@ body.touch .dpad{display:block;pointer-events:auto}
 <div class="row" id="fsrow" hidden><button class="ghost" id="fs">Tela cheia</button></div>
 <div class="row" id="onl" hidden><input id="code" maxlength="6" placeholder="código" autocomplete="off" autocapitalize="characters"><button id="mk">Criar sala</button><button id="jn">Entrar</button></div>
 <div class="row"><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
-<small style="opacity:.6;font-size:11px">versão 6 · direcional</small>
+<small style="opacity:.6;font-size:11px">versão 7 · toque troca a barra</small>
 </div>
 </div></div>
 <section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div></section>
@@ -149,7 +149,7 @@ function fit(){
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
 function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
-const TOUCHMSG='Direcional à esquerda: cima e baixo movem a barra, esquerda e direita trocam de barra (a mais perto da bola também é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado!';
+const TOUCHMSG='Direcional à esquerda: cima e baixo movem a barra, esquerda e direita trocam de barra (a mais perto da bola também é escolhida sozinha). O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado! Toque no lado esquerdo ou direito da mesa para trocar de barra.';
 function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
@@ -283,11 +283,22 @@ function men(r,active){
    cx.strokeStyle='rgba(235,235,235,.75)';cx.lineWidth=5;cx.beginPath();cx.moveTo(r.x,my);cx.lineTo(fx,my);cx.stroke();
    cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.arc(fx+3,my+4,15*sc,0,7);cx.fill();
   }
-  cx.globalAlpha=active?1:.7;
+  cx.globalAlpha=active?1:.6;
   cx.fillStyle=r.t?'#ef4a36':'#3b82f6';cx.beginPath();cx.arc(fx,my,15*sc,0,7);cx.fill();
   cx.fillStyle='rgba(255,255,255,.28)';cx.beginPath();cx.arc(fx-3*sc,my-3*sc,6*sc,0,7);cx.fill();
   cx.globalAlpha=1;
  }
+}
+const trail=[];
+function drawBall(){
+ const l=trail[trail.length-1];
+ if(l&&Math.hypot(l.x-ball.x,l.y-ball.y)>80)trail.length=0;
+ trail.push({x:ball.x,y:ball.y});if(trail.length>9)trail.shift();
+ trail.forEach((p,i)=>{const f=i/trail.length;cx.fillStyle='rgba(255,214,10,'+(f*.3)+')';cx.beginPath();cx.arc(p.x,p.y,(R+1)*(.5+f*.5),0,7);cx.fill()});
+ cx.fillStyle='rgba(255,214,10,.3)';cx.beginPath();cx.arc(ball.x,ball.y,R+8,0,7);cx.fill();
+ cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.arc(ball.x+2,ball.y+3,R+2,0,7);cx.fill();
+ cx.lineWidth=2.5;cx.strokeStyle='#111';cx.fillStyle='#ffd60a';cx.beginPath();cx.arc(ball.x,ball.y,R+2,0,7);cx.fill();cx.stroke();
+ cx.fillStyle='rgba(255,255,255,.75)';cx.beginPath();cx.arc(ball.x-3,ball.y-3,3,0,7);cx.fill();
 }
 function draw(){
  const s=cv.width/(portrait?H:W);
@@ -306,9 +317,8 @@ function draw(){
   cx.beginPath();cx.moveTo(r.x,Y0-12);cx.lineTo(r.x,Y1+12);cx.stroke();
  });
  rods.forEach(r=>men(r,true));
- cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.arc(ball.x+2,ball.y+3,R,0,7);cx.fill();
- cx.fillStyle='#fff';cx.beginPath();cx.arc(ball.x,ball.y,R,0,7);cx.fill();
  rods.forEach(r=>men(r,false));
+ drawBall();
  if(state==='goal'){cx.save();cx.translate(400,240);if(portrait)cx.rotate(Math.PI/2);cx.fillStyle='#fff';cx.font='64px Bungee,Impact,sans-serif';cx.textAlign='center';cx.fillText('GOL!',0,18);cx.restore()}
 }
 let last=0,acc=0;
@@ -324,6 +334,16 @@ const live=()=>state==='play'||state==='goal';
 cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!live())return;swing(cur,e.button===2?-1:1)});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!live())return;const[x,y]=pos(e);cur=nearest(mine(),x);cur.o=y-240;clampO(cur)});
+let tp=null;
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;tp={x:e.clientX,y:e.clientY,t:performance.now()}});
+cv.addEventListener('pointerup',e=>{
+ if(e.pointerType==='mouse'||!tp)return;
+ const moved=Math.hypot(e.clientX-tp.x,e.clientY-tp.y),dt=performance.now()-tp.t;tp=null;
+ if(moved>14||dt>400||!live())return;
+ const q=cv.getBoundingClientRect();
+ const d=portrait?((e.clientY-q.top)/q.height<.5?1:-1):((e.clientX-q.left)/q.width<.5?-1:1);
+ cur=sw(mine(),cur,d);autoUntil=performance.now()+2500;
+});
 const sw=(list,c,d)=>list[Math.max(0,Math.min(3,list.indexOf(c)+(list===red?-d:d)))];
 addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT')return;
