@@ -2,7 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pebolim</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&display=swap">
 <style>
@@ -44,6 +47,24 @@ button.ghost{background:transparent;color:#d5dde3;border:1px solid #d5dde3}
 input{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px;width:120px;text-align:center;text-transform:uppercase;letter-spacing:.15em}
 button:focus-visible,input:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
 .hint{color:var(--sub);font-size:13px;text-align:center;max-width:70ch;margin:0;flex:none}
+
+html,body{height:100dvh}
+body{touch-action:none;-webkit-touch-callout:none}
+#ov{z-index:10}
+.stick.fl{position:fixed;transform:translate(-50%,-50%);z-index:6}
+body.touch{padding:0;gap:0}
+body.touch .hint{display:none}
+body.touch .score{position:fixed;top:max(2px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:5;font-size:clamp(14px,3.4vmin,22px);gap:10px;pointer-events:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+body.touch .pad{min-height:170px}
+@media (orientation:landscape){
+ body.touch .play{position:relative;max-width:none;grid-template-columns:minmax(0,1fr);grid-template-areas:"s"}
+ body.touch .pad{position:absolute;top:0;bottom:0;width:42%;min-height:0;z-index:4;justify-content:flex-end;padding:8px 8px 10px}
+ body.touch #padL{left:0;align-items:flex-start;padding-left:max(10px,env(safe-area-inset-left,0px))}
+ body.touch #padR{right:0;align-items:flex-end;padding-right:max(10px,env(safe-area-inset-right,0px))}
+ body.touch .stick{width:100px;height:100px}
+ body.touch .crank{width:104px;height:104px}
+ body.touch[data-mode=local] .crank{width:88px;height:88px}
+}
 </style>
 </head>
 <body>
@@ -54,6 +75,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #3b82f6;outline-offse
 <canvas id="c"></canvas>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
 <div class="row" id="menu"><button data-m="ai">Contra o computador</button><button data-m="local">2 jogadores na mesma tela</button><button data-m="online">Online</button></div>
+<div class="row" id="fsrow" hidden><button class="ghost" id="fs">Tela cheia</button></div>
 <div class="row" id="onl" hidden><input id="code" maxlength="6" placeholder="código" autocomplete="off" autocapitalize="characters"><button id="mk">Criar sala</button><button id="jn">Entrar</button></div>
 <div class="row"><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
 </div>
@@ -77,7 +99,7 @@ const manY=(r,i)=>240+r.o+(i-(r.n-1)/2)*r.g;
 const clampO=r=>{const m=rng(r);r.o=Math.max(-m,Math.min(m,r.o))};
 const DESK='Computador: mova o mouse para escolher e mexer a barra. Clique esquerdo bate para frente e o direito para trás. Teclado: W/S move, A/D troca de barra, espaço bate para frente, E para trás. No modo 2 jogadores, o segundo usa setas, Enter e Shift.';
 function fit(){
- const st=$('stage'),cw=$('cw'),d=devicePixelRatio||1;
+ const st=$('stage'),cw=$('cw'),d=Math.min(devicePixelRatio||1,2);
  portrait=innerHeight>innerWidth;
  const asp=portrait?H/W:W/H,bw=st.clientWidth,bh=st.clientHeight;
  const w=Math.max(120,Math.min(bw,bh*asp)),h=w/asp;
@@ -87,8 +109,9 @@ function fit(){
  $('hint').textContent=document.body.classList.contains('touch')?mv+' Gire o botão redondo como uma manivela: sentido horário bate para frente, anti-horário bate para trás. Um toque rápido dá um chute.':DESK;
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
-function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
-function menu(){state='menu';showOv('Pebolim','O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
+function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
+const TOUCHMSG='Joystick à esquerda move a barra (a barra mais perto da bola é escolhida sozinha). Manivela à direita: gire no sentido horário para bater para frente e no anti-horário para trás. Jogue com o celular deitado!';
+function menu(){state='menu';showOv('Pebolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
 function setState(s){
@@ -145,8 +168,14 @@ function collide(r){
   }
  }
 }
+function autoSel(){
+ if(!document.body.classList.contains('touch')||mode==='local'||!live()||cur.held||performance.now()<autoUntil)return;
+ let best=cur,bd=Math.abs(cur.x-ball.x)-24;
+ mine().forEach(r=>{const d=Math.abs(r.x-ball.x);if(d<bd){bd=d;best=r}});
+ cur=best;
+}
 function inputs(){
- stickTick();
+ stickTick();autoSel();
  const lc=mode==='local';
  if(keys.w||(!lc&&keys.ArrowUp))cur.o-=5;
  if(keys.s||(!lc&&keys.ArrowDown))cur.o+=5;
@@ -239,7 +268,8 @@ function draw(){
 function upCranks(){
  [['kA',()=>cur],['kB',()=>mode==='local'?cur2:cur]].forEach(([id,get])=>{
   const el=$(id);if(!el.offsetWidth)return;
-  el.firstElementChild.style.transform='rotate('+get().th+'rad) translateY(-'+(el.offsetWidth/2-24)+'px)';
+  if(!cHeld[id])cOff[id]=wrap(cOff[id]*.85);
+  el.firstElementChild.style.transform='rotate('+(get().th+cOff[id])+'rad) translateY(-'+(el.offsetWidth/2-24)+'px)';
  });
 }
 let last=0,acc=0;
@@ -274,41 +304,60 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
 // joystick: move a barra e troca de barra
-const vec=[{x:0,y:0},{x:0,y:0}],arm=[true,true];
-function stick(el,v){
- const knob=el.firstElementChild;let id=null;
+const vec=[{x:0,y:0},{x:0,y:0}],arm=[true,true];let autoUntil=0;
+function stick(el,v,zone){
+ const knob=el.firstElementChild,z=zone||el;let id=null,fl=false;
  function set(e){
   const q=el.getBoundingClientRect(),r=q.width/2-knob.offsetWidth/2;
   let dx=e.clientX-(q.left+q.width/2),dy=e.clientY-(q.top+q.height/2);
   const d=Math.hypot(dx,dy);if(d>r){dx*=r/d;dy*=r/d}
   knob.style.transform='translate('+dx+'px,'+dy+'px)';v.x=dx/r;v.y=dy/r;
  }
- el.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;el.setPointerCapture(id);set(e)});
- el.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)});
- const end=e=>{if(e.pointerId!==id)return;id=null;knob.style.transform='';v.x=0;v.y=0};
- el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+ z.addEventListener('pointerdown',e=>{
+  if(id!==null)return;
+  if(e.target.closest&&e.target.closest('.crank'))return;
+  const inEl=el.contains(e.target);
+  if(!inEl&&mode==='local')return;
+  if(!inEl){fl=true;el.classList.add('fl');el.style.left=e.clientX+'px';el.style.top=e.clientY+'px'}
+  e.preventDefault();id=e.pointerId;z.setPointerCapture(id);set(e);
+ });
+ z.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)});
+ const end=e=>{
+  if(e.pointerId!==id)return;id=null;knob.style.transform='';v.x=0;v.y=0;
+  if(fl){fl=false;el.classList.remove('fl');el.style.left='';el.style.top=''}
+ };
+ z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);
 }
-stick($('sA'),vec[0]);stick($('sB'),vec[1]);
+stick($('sA'),vec[0],$('padL'));stick($('sB'),vec[1]);
 function stickTick(){
  [0,1].forEach(i=>{
   const v=vec[i];if(!v.x&&!v.y){arm[i]=true;return}
   const mv=portrait?v.x:v.y,sv=portrait?-v.y:v.x,t=i?cur2:cur,list=i?red:mine();
   if(Math.abs(mv)>.15){t.o+=mv*6;clampO(t)}
   if(Math.abs(sv)<.35)arm[i]=true;
-  else if(arm[i]&&Math.abs(sv)>.7){arm[i]=false;const n=sw(list,t,Math.sign(sv));if(i)cur2=n;else cur=n}
+  else if(arm[i]&&Math.abs(sv)>.7){arm[i]=false;const n=sw(list,t,Math.sign(sv));autoUntil=performance.now()+1800;if(i)cur2=n;else cur=n}
  });
 }
 // manivela: girar o botão gira a barra; o sentido define bater para frente ou para trás
+const wrap=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;return a};
+const cOff={kA:0,kB:0},cHeld={kA:false,kB:false};
 function crank(el,get){
- let id=null,last=0,rod=null,mvd=0,t0=0;
+ const nm=el.id;let id=null,last=0,rod=null,mvd=0,t0=0;
  const ang=e=>{const q=el.getBoundingClientRect();return Math.atan2(e.clientY-(q.top+q.height/2),e.clientX-(q.left+q.width/2))};
- el.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;el.setPointerCapture(id);last=ang(e);rod=get();rod.held=true;rod.mf=0;mvd=0;t0=performance.now()});
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();id=e.pointerId;el.setPointerCapture(id);last=ang(e);
+  rod=get();rod.held=true;rod.mf=0;mvd=0;t0=performance.now();
+  cHeld[nm]=true;cOff[nm]=wrap(last+Math.PI/2-rod.th);
+ });
  el.addEventListener('pointermove',e=>{
   if(e.pointerId!==id||!rod)return;
   const a=ang(e);let d=a-last;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;
-  last=a;mvd+=Math.abs(d);rod.th+=d*1.4;
+  last=a;mvd+=Math.abs(d);rod.th+=d;
  });
- const end=e=>{if(e.pointerId!==id)return;id=null;if(rod){rod.held=false;if(mvd<.2&&performance.now()-t0<300)swing(rod,1)}rod=null};
+ const end=e=>{
+  if(e.pointerId!==id)return;id=null;cHeld[nm]=false;
+  if(rod){rod.held=false;if(mvd<.2&&performance.now()-t0<300)swing(rod,1)}rod=null;
+ };
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 }
 crank($('kA'),()=>cur);
@@ -374,6 +423,11 @@ function goOnline(host){
 }
 $('mk').onclick=()=>goOnline(true);
 $('jn').onclick=()=>goOnline(false);
+$('fs').onclick=()=>{
+ const d=document.documentElement;
+ Promise.resolve(d.requestFullscreen&&d.requestFullscreen()).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{});
+};
+document.addEventListener('fullscreenchange',()=>setTimeout(fit,250));
 menu();fit();requestAnimationFrame(loop);
 </script>
 </body>
