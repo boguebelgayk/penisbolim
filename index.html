@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Pebolim</title>
+<title>Penisbolim</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&display=swap">
 <style>
 :root{--bg:#dde5ea;--ink:#16202a;--sub:#4d5c68;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -111,7 +111,7 @@ function fit(){
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
 function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('ov').style.display='flex'}
 const TOUCHMSG='Joystick à esquerda move a barra (a barra mais perto da bola é escolhida sozinha). Manivela à direita: gire no sentido horário para bater para frente e no anti-horário para trás. Jogue com o celular deitado!';
-function menu(){state='menu';showOv('Pebolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
+function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:'O primeiro a fazer 5 gols vence. Escolha como jogar.',{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((mode==='guest')===!!t?'Você venceu!':'Você perdeu')}
 function setState(s){

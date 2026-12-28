@@ -1,18 +1,23 @@
-# Pebolim
+# Penisbolim
 
-Jogo de pebolim para computador e celular, com manivelas, joysticks e modo online (Firebase Realtime Database).
+Jogo de pebolim para computador e celular, com manivelas, joysticks e modo online usando o Supabase Realtime.
 
-## Arquivos
+## Configurar o Supabase
 
-- index.html: o jogo inteiro.
-- database.rules.json: regras do banco. Cole em Realtime Database > Regras, no console do Firebase, e clique em Publicar.
-- firebase.json: configuração para publicar no Firebase Hosting (opcional).
+1. Crie um projeto em supabase.com.
+2. Abra Project Settings > API (ou o botão Connect) e copie a Project URL e a chave pública (anon ou publishable).
+3. Abra o index.html e troque as duas linhas no começo da parte do Supabase:
+
+       const SUPABASE_URL='COLE_AQUI_A_URL_DO_PROJETO';
+       const SUPABASE_KEY='COLE_AQUI_A_CHAVE_PUBLICA';
+
+Não é preciso criar tabelas nem rodar SQL: o jogo usa só o Realtime. Se a conexão falhar, confira em Realtime > Settings se o acesso público a canais está permitido.
+
+A chave pública pode ficar no código. Nunca coloque a chave secreta (service_role).
 
 ## Jogar
 
-Publique o index.html em qualquer hospedagem estática (GitHub Pages, Netlify, Firebase Hosting) e abra o link no celular ou no computador.
-
-Online: uma pessoa toca em Online e Criar sala e passa o código. A outra toca em Online, digita o código e Entrar.
+Publique o index.html em qualquer hospedagem estática (GitHub Pages, Netlify) e abra o link. Online: uma pessoa toca em Online e Criar sala e passa o código. A outra toca em Online, digita o código e Entrar.
 
 ## Controles
 
