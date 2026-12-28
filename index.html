@@ -61,8 +61,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #3b82f6;outline-offse
 <section class="pad" id="padR"><div class="crank" id="kB"><i></i></div><div class="stick loc" id="sB"><i></i></div></section>
 </main>
 <p class="hint" id="hint"></p>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const W=800,H=480,R=9,Y0=30,Y1=450,LEG=26,TAU=Math.PI*2;
@@ -322,60 +321,56 @@ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>{
 });
 $('again').onclick=()=>start();
 $('back').onclick=()=>{const w=link;link=null;if(w)w.cleanup();room=null;mode='ai';cur=blue[2];menu()};
-const firebaseConfig={
- apiKey:"AIzaSyDifqm9nZ08saI7uzUhMGnF0jnJDILCMiU",
- authDomain:"pebolimda.firebaseapp.com",
- databaseURL:"https://pebolimda-default-rtdb.firebaseio.com",
- projectId:"pebolimda",
- storageBucket:"pebolimda.firebasestorage.app",
- messagingSenderId:"900913208289",
- appId:"1:900913208289:web:853b976adb6565a93390a0"
-};
+// Preencha estas duas linhas com os dados do seu projeto no Supabase (Project Settings > API)
+const SUPABASE_URL='https://hsqbppwodwsvugvgfpkc.supabase.co';
+const SUPABASE_KEY='sb_publishable_rW8N3kcT0pAUkFjIdeyBCg_ecukCdyY';
+let sb=null;
 function goOnline(host){
- if(typeof firebase==='undefined'){$('m').textContent='Não foi possível carregar o Firebase. Verifique a internet e recarregue a página.';return}
+ if(typeof supabase==='undefined'){$('m').textContent='Não foi possível carregar o Supabase. Verifique a internet e recarregue a página.';return}
+ if(!SUPABASE_URL||SUPABASE_URL.startsWith('COLE')){$('m').textContent='Falta configurar o Supabase: preencha a URL e a chave no começo do código do jogo.';return}
  let c=$('code').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');
  if(!c){if(!host){$('m').textContent='Digite o código da sala.';return}c=Math.random().toString(36).slice(2,6)}
  if(link){const w=link;link=null;w.cleanup()}
  code=c;mode=host?'host':'guest';cur=mine()[2];cur2=red[2];
  resetRods();score=[0,0];setScore();room=null;
  showOv('Conectando…','Abrindo a conexão com o servidor.',{back:1});
- let base,own,other;
- try{
-  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
-  base=firebase.database().ref('rooms/'+c);
-  own=base.child(host?'h':'g');other=base.child(host?'g':'h');
- }catch(e){showOv('Sem conexão','Não foi possível iniciar o Firebase.',{onl:1,back:1});return}
- let remoteP=null,owned=false,hadHost=false;const off=[];
- const L=link={cleanup(){off.forEach(f=>{try{f()}catch(e){}});if(owned){try{(host?base:own).remove()}catch(e){}}}};
+ try{if(!sb)sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
+ catch(e){showOv('Sem conexão','Não foi possível iniciar o Supabase. Confira a URL e a chave.',{onl:1,back:1});return}
+ const me=host?'h':'g',other=host?'g':'h',key=me+'-'+Math.random().toString(36).slice(2,8);
+ const ch=sb.channel('pebolim-'+c,{config:{broadcast:{self:false},presence:{key}}});
+ let remoteP=null,established=false;
+ const L=link={cleanup(){try{sb.removeChannel(ch)}catch(e){}}};
  const drop=()=>{if(link===L){link=null;L.cleanup()}room=null};
  const fail=(t,m)=>{drop();showOv(t,m,{onl:1,back:1})};
+ const others=()=>{const st=ch.presenceState();return Object.keys(st).filter(k=>k!==key).map(k=>st[k][0]).filter(Boolean)};
+ const has=r=>others().some(p=>p.r===r);
  const mk=()=>({
-  presence:p=>own.set(p).catch(()=>{}),
-  peers:()=>remoteP?[{isMe:false,presence:remoteP}]:[],
+  presence:p=>{try{ch.send({type:'broadcast',event:'p',payload:p})}catch(e){}return Promise.resolve()},
+  peers:()=>(remoteP&&has(other))?[{isMe:false,presence:remoteP}]:[],
   leave:()=>{drop();return Promise.resolve()}
  });
- const watch=fn=>{const cb=other.on('value',fn);off.push(()=>other.off('value',cb))};
- if(host){
-  own.transaction(cur0=>cur0===null?{r:'h',st:'wait'}:undefined).then(res=>{
-   if(link!==L)return;
-   if(!res.committed){fail('Código em uso','Já existe uma sala com o código '+c.toUpperCase()+'. Escolha outro.');return}
-   owned=true;base.onDisconnect().remove();
-   watch(s=>{remoteP=s.val()});
-   room=mk();setState('wait');
-  }).catch(()=>fail('Sem conexão','Não foi possível abrir a sala. Confira as regras do banco e tente de novo.'));
- }else{
-  base.child('h').once('value').then(s=>{
-   if(link!==L)return;
-   if(!s.exists()){fail('Sala não encontrada','Confira o código e se o anfitrião já criou a sala.');return}
-   return own.transaction(cur0=>cur0===null?{r:'g'}:undefined).then(res=>{
+ ch.on('broadcast',{event:'p'},m=>{remoteP=m.payload});
+ ch.on('presence',{event:'sync'},()=>{
+  if(!has(other))remoteP=null;
+  if(established&&!host&&!has('h')&&link===L)fail('Sala encerrada','O anfitrião saiu.');
+ });
+ ch.subscribe(status=>{
+  if(link!==L)return;
+  if(status==='SUBSCRIBED'){
+   ch.track({r:me});
+   setTimeout(()=>{
     if(link!==L)return;
-    if(!res.committed){fail('Sala cheia','Essa sala já tem dois jogadores.');return}
-    owned=true;own.onDisconnect().remove();
-    watch(s2=>{const v=s2.val();if(v)hadHost=true;if(!v&&hadHost){fail('Sala encerrada','O anfitrião saiu.');return}remoteP=v});
-    room=mk();setState('conn');
-   });
-  }).catch(()=>fail('Sem conexão','Não foi possível entrar na sala. Confira as regras do banco e tente de novo.'));
- }
+    if(host){if(has('h')){fail('Código em uso','Já existe uma sala com o código '+c.toUpperCase()+'. Escolha outro.');return}}
+    else{
+     if(!has('h')){fail('Sala não encontrada','Confira o código e se o anfitrião já criou a sala.');return}
+     if(has('g')){fail('Sala cheia','Essa sala já tem dois jogadores.');return}
+    }
+    established=true;room=mk();setState(host?'wait':'conn');
+   },1500);
+  }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+   fail('Sem conexão','Não foi possível conectar. Confira a URL e a chave do Supabase e se o Realtime está ativo.');
+  }
+ });
 }
 $('mk').onclick=()=>goOnline(true);
 $('jn').onclick=()=>goOnline(false);
