@@ -136,6 +136,8 @@ body.touch .dpad{display:block;pointer-events:auto}
 .kb{min-width:92px;padding:6px 10px;border-radius:8px;font-size:13px;background:#fff;color:#111}
 .kb.on{background:#ffd60a}
 @media (max-width:640px){.kgrid{grid-template-columns:1fr}}
+#pausebtn{position:absolute;top:6px;right:8px;z-index:6;width:34px;height:26px;padding:0;border-radius:8px;font-size:11px;letter-spacing:-1px;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.5)}
+#pausebtn:active{background:rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
@@ -144,14 +146,15 @@ body.touch .dpad{display:block;pointer-events:auto}
 <section class="pad" id="padL"><div class="dpad" id="dp" data-dir=""><svg viewBox="0 0 512 512" aria-hidden="true"><path class="cr" d="M208 0H304A36 36 0 0 1 340 36V172H476A36 36 0 0 1 512 208V304A36 36 0 0 1 476 340H340V476A36 36 0 0 1 304 512H208A36 36 0 0 1 172 476V340H36A36 36 0 0 1 0 304V208A36 36 0 0 1 36 172H172V36A36 36 0 0 1 208 0Z"/><circle class="hub" cx="256" cy="256" r="58"/><polygon class="tri tu" points="256,45 205,115 307,115"/><polygon class="tri td" points="256,467 205,397 307,397"/><polygon class="tri tl" points="45,256 115,205 115,307"/><polygon class="tri tr" points="467,256 397,205 397,307"/></svg></div></section>
 <div class="stage" id="stage"><div class="cw" id="cw">
 <canvas id="c"></canvas>
+<button id="pausebtn" aria-label="Pausar" hidden>❚❚</button>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
 <div class="row" id="menu"><button data-m="ai">Contra o computador</button><button data-m="ai2">2 contra 2 com o computador</button><button data-m="local">2 jogadores na mesma tela</button><button data-m="online">Online</button></div>
 <div class="row" id="keysrow" hidden><button class="ghost" id="keysbtn">Configurar teclas</button></div>
 <div id="keysui" hidden><div class="kgrid"><div><h3>Teclas principais</h3><div id="kp1"></div></div><div><h3>Segundo jogador (no modo normal, também valem como opção extra)</h3><div id="kp2"></div></div></div><div class="row"><button class="ghost" id="kreset">Restaurar o padrão</button></div></div>
 <div class="row" id="fsrow" hidden><button class="ghost" id="fs">Tela cheia</button></div>
 <div class="row" id="onl" hidden><input id="code" maxlength="6" placeholder="código" autocomplete="off" autocapitalize="characters"><button id="mk">Criar 1 contra 1</button><button id="mk2">Criar 2 contra 2</button><button id="mk3">Eu e um amigo contra o computador</button><button id="jn">Entrar</button></div>
-<div class="row"><button id="botbtn" hidden>Começar agora, computador nas vagas vazias</button><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
-<small style="opacity:.6;font-size:11px">versão 20 · teclas configuráveis</small>
+<div class="row"><button id="resumebtn" hidden>Continuar</button><button id="botbtn" hidden>Começar agora, computador nas vagas vazias</button><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
+<small style="opacity:.6;font-size:11px">versão 21 · pausa e mesa inteira</small>
 </div>
 </div></div>
 <section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div></section>
@@ -168,7 +171,7 @@ const ball={x:400,y:240,vx:0,vy:0};
 let mode='ai',room=null,code='',cur=blue[2],cur2=red[2],score=[0,0],state='menu',timer=0,slow=0,stuckF=0,stuckP={x:400,y:240},keys={},scoredBy=0,portrait=false,link=null;
 const $=id=>document.getElementById(id);
 // online: B1 = azul (anfitrião), R1 = vermelho, B2 = segundo azul, R2 = segundo vermelho
-let fmt=1,seat='B1',lastN=0,coop=false,bots=false,paused=null;
+let fmt=1,seat='B1',lastN=0,coop=false,bots=false,paused=null,pausedFrom=null,pauseBy='',pzc=0;const seenPz={};
 const SEATS=['B1','R1','B2','R2'];
 const need=f=>f===2?(coop?['B1','B2']:SEATS):['B1','R1'];
 function seatRods(sd,f){
@@ -182,22 +185,22 @@ const rng=r=>Math.max(40,210-18-(r.n-1)/2*r.g);
 const manY=(r,i)=>240+r.o+(i-(r.n-1)/2)*r.g;
 const clampO=r=>{const m=rng(r);r.o=Math.max(-m,Math.min(m,r.o))};
 // teclas configuráveis (ficam salvas no navegador)
-const KDEF={p1:{up:'w',down:'s',prev:'a',next:'d',fwd:' ',back:'e'},p2:{up:'ArrowUp',down:'ArrowDown',prev:'ArrowLeft',next:'ArrowRight',fwd:'Enter',back:'Shift'}};
+const KDEF={x:{pause:'p'},p1:{up:'w',down:'s',prev:'a',next:'d',fwd:' ',back:'e'},p2:{up:'ArrowUp',down:'ArrowDown',prev:'ArrowLeft',next:'ArrowRight',fwd:'Enter',back:'Shift'}};
 const K=JSON.parse(JSON.stringify(KDEF));
 const KACTS=[['up','Mover a barra para cima'],['down','Mover a barra para baixo'],['prev','Barra da esquerda'],['next','Barra da direita'],['fwd','Chutar para frente'],['back','Chutar para trás']];
-try{const sv=JSON.parse(localStorage.getItem('penisbolim-keys')||'null');if(sv)['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{if(sv[g]&&typeof sv[g][a]==='string'&&sv[g][a])K[g][a]=sv[g][a]}))}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem('penisbolim-keys')||'null');if(sv&&sv.x&&typeof sv.x.pause==='string'&&sv.x.pause)K.x.pause=sv.x.pause;if(sv)['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{if(sv[g]&&typeof sv[g][a]==='string'&&sv[g][a])K[g][a]=sv[g][a]}))}catch(e){}
 function saveKeys(){try{localStorage.setItem('penisbolim-keys',JSON.stringify(K))}catch(e){}}
 const KNAMES={' ':'Espaço',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Shift:'Shift',Control:'Ctrl',Alt:'Alt',Backspace:'Backspace',Tab:'Tab'};
 const knm=k=>KNAMES[k]||(k.length===1?k.toUpperCase():k);
 const nk=e=>e.key.length===1?e.key.toLowerCase():e.key;
-const boundKey=k=>['p1','p2'].some(g=>KACTS.some(([a])=>K[g][a]===k));
+const boundKey=k=>k===K.x.pause||['p1','p2'].some(g=>KACTS.some(([a])=>K[g][a]===k));
 function deskText(){
- return 'Teclado: '+knm(K.p1.up)+' e '+knm(K.p1.down)+' movem a barra, '+knm(K.p1.prev)+' e '+knm(K.p1.next)+' trocam de barra, '+knm(K.p1.fwd)+' chuta para frente e '+knm(K.p1.back)+' chuta para trás (segure para chutar mais forte). Mouse: clique esquerdo chuta para frente e o direito para trás. No 2 jogadores, o segundo usa '+knm(K.p2.up)+' '+knm(K.p2.down)+' '+knm(K.p2.prev)+' '+knm(K.p2.next)+', '+knm(K.p2.fwd)+' para frente e '+knm(K.p2.back)+' para trás. Vence quem fizer 5 gols.';
+ return 'Teclado: '+knm(K.p1.up)+' e '+knm(K.p1.down)+' movem a barra, '+knm(K.p1.prev)+' e '+knm(K.p1.next)+' trocam de barra, '+knm(K.p1.fwd)+' chuta para frente e '+knm(K.p1.back)+' chuta para trás (segure para chutar mais forte). Mouse: clique esquerdo chuta para frente e o direito para trás. No 2 jogadores, o segundo usa '+knm(K.p2.up)+' '+knm(K.p2.down)+' '+knm(K.p2.prev)+' '+knm(K.p2.next)+', '+knm(K.p2.fwd)+' para frente e '+knm(K.p2.back)+' para trás. '+knm(K.x.pause)+' ou Esc pausa o jogo. Vence quem fizer 5 gols.';
 }
 let rebind=null;
 function renderKeys(){
  ['p1','p2'].forEach(g=>{
-  $('k'+g).innerHTML=KACTS.map(([a,t])=>'<div class="krow"><span>'+t+'</span><button class="kb'+(rebind&&rebind.g===g&&rebind.a===a?' on':'')+'" data-g="'+g+'" data-a="'+a+'">'+(rebind&&rebind.g===g&&rebind.a===a?'Aperte uma tecla…':knm(K[g][a]))+'</button></div>').join('');
+  $('k'+g).innerHTML=KACTS.map(([a,t])=>'<div class="krow"><span>'+t+'</span><button class="kb'+(rebind&&rebind.g===g&&rebind.a===a?' on':'')+'" data-g="'+g+'" data-a="'+a+'">'+(rebind&&rebind.g===g&&rebind.a===a?'Aperte uma tecla…':knm(K[g][a]))+'</button></div>').join('')+(g==='p1'?'<div class="krow"><span>Pausar o jogo (Esc também)</span><button class="kb'+(rebind&&rebind.g==='x'?' on':'')+'" data-g="x" data-a="pause">'+(rebind&&rebind.g==='x'?'Aperte uma tecla…':knm(K.x.pause))+'</button></div>':'');
  });
  document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>{rebind={g:b.dataset.g,a:b.dataset.a};renderKeys()});
 }
@@ -207,20 +210,26 @@ function doRebind(e){
  const {g,a}=rebind;
  // se a tecla já era usada em outra ação, as duas trocam de tecla
  ['p1','p2'].forEach(g2=>KACTS.forEach(([a2])=>{if(K[g2][a2]===k&&!(g2===g&&a2===a))K[g2][a2]=K[g][a]}));
+ if(K.x.pause===k&&!(g==='x'))K.x.pause=K[g][a];
  K[g][a]=k;rebind=null;saveKeys();renderKeys();
 }
 function fit(){
  const st=$('stage'),cw=$('cw'),d=Math.min(devicePixelRatio||1,2);
  portrait=innerHeight>innerWidth;
+ // o texto de ajuda muda a altura disponível, então é escrito antes de medir
+ const mv=portrait?'Direcional: esquerda e direita movem a barra, cima e baixo trocam de barra.':'Direcional: cima e baixo movem a barra, esquerda e direita trocam de barra.';
+ const ht=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':deskText();
+ if($('hint').textContent!==ht)$('hint').textContent=ht;
  const asp=portrait?H/W:W/H,bw=st.clientWidth,bh=st.clientHeight;
  const w=Math.max(120,Math.min(bw,bh*asp)),h=w/asp;
- cw.style.width=w+'px';cw.style.height=h+'px';
- cv.width=Math.round(w*d);cv.height=Math.round(h*d);
- const mv=portrait?'Direcional: esquerda e direita movem a barra, cima e baixo trocam de barra.':'Direcional: cima e baixo movem a barra, esquerda e direita trocam de barra.';
- $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':deskText();
+ const pw=Math.round(w)+'px',ph=Math.round(h)+'px';
+ if(cw.style.width!==pw||cw.style.height!==ph){
+  cw.style.width=pw;cw.style.height=ph;
+  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+ }
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
-function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('keysrow').hidden=!o.menu||document.body.classList.contains('touch');$('keysui').hidden=!o.keys;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('botbtn').hidden=!o.bot;$('ov').style.display='flex'}
+function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('keysrow').hidden=!o.menu||document.body.classList.contains('touch');$('keysui').hidden=!o.keys;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('resumebtn').hidden=!o.resume;$('botbtn').hidden=!o.bot;$('ov').style.display='flex'}
 const TOUCHMSG='Direcional à esquerda: cima e baixo movem a barra, esquerda e direita trocam de barra. O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado! Toque na parte de cima da mesa, no lado esquerdo ou direito, para trocar de barra. Segure o botão Chutar para chutar mais forte.';
 function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:deskText(),{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
@@ -230,11 +239,23 @@ function waitText(){
  const n=(room&&mode==='host')?seatsIn().size:1;
  return 'Jogadores na sala: '+n+' de '+need(fmt).length+'. Você é '+seatLabel('B1',fmt)+'. Os outros devem tocar em Online, digitar o código '+code.toUpperCase()+' e tocar em Entrar. Se preferir, comece agora e o computador joga nas vagas vazias.'+(coop?' Neste modo o time vermelho é sempre o computador.':'');
 }
+// pausa: offline para tudo; online o anfitrião pausa para todos e qualquer jogador pode pedir pausa ou continuar
+function chCancel(){Object.keys(chg).forEach(k=>delete chg[k]);rods.forEach(r=>{r.charging=0})}
+function togglePause(who){
+ if(state==='pause'){const p=pausedFrom||'play';pausedFrom=null;pauseBy='';setState(p);return}
+ if(state!=='play'&&state!=='goal')return;
+ pausedFrom=state;chCancel();pauseBy=who||'';setState('pause');
+}
+function reqPause(){
+ if(mode==='guest'){if(state==='play'||state==='goal'||state==='pause')pzc++;return}
+ togglePause(mode==='host'?seatLabel(seat,fmt):'');
+}
 function setState(s){
  state=s;
  if(s==='wait'){lastN=(room&&mode==='host')?seatsIn().size:1;showOv('Sala '+code.toUpperCase(),waitText(),{back:1,bot:1})}
  else if(s==='gwait')showOv('Sala '+code.toUpperCase(),'Você é '+seatLabel(seat,fmt)+'. Aguardando os outros jogadores…',{back:1});
  else if(s==='conn')showOv('Conectando…','Procurando a sala '+code.toUpperCase()+'. Confira se o código está certo e se o anfitrião já criou a sala.',{back:1});
+ else if(s==='pause')showOv('Pausado',pauseBy?('Pausado por '+pauseBy+'.'):'O jogo está parado.',{resume:1,back:1});
  else if(s==='over')showOv(winText(score[1]>score[0]?1:0),score[0]+' × '+score[1],{again:mode!=='guest',back:1});
  else $('ov').style.display='none';
 }
@@ -338,6 +359,7 @@ function inputs(){
  if(lc){if(keys[K.p2.up])cur2.o-=5;if(keys[K.p2.down])cur2.o+=5;clampO(cur2)}
 }
 function step(){
+ if(state==='pause')return;
  inputs();
  rodAngles();
  if(mode==='guest')return;
@@ -380,14 +402,21 @@ function applyHost(){
  for(let i=0;i<8;i++){const r=rods[i];if(!m.includes(r)){r.oT=p.o[i];if(p.t)r.tT=p.t[i]}}
  ball.x+=(p.b[0]-ball.x)*.6;ball.y+=(p.b[1]-ball.y)*.6;
  if(p.s[0]!==score[0]||p.s[1]!==score[1]){score=[p.s[0],p.s[1]];setScore()}
+ if(p.pb!==undefined)pauseBy=p.pb;
  const st=p.st==='wait'?'gwait':p.st;if(st!==state)setState(st);
 }
 function net(){
  if(!room)return;
  if(mode==='host'){
+  room.peers().forEach(p=>{
+   const q=p.presence;if(q.r!=='g'||!q.z||typeof q.pz!=='number'||!q.k)return;
+   if(seenPz[q.k]===undefined)seenPz[q.k]=q.pz;
+   else if(q.pz!==seenPz[q.k]){seenPz[q.k]=q.pz;togglePause(seatLabel(q.z,fmt))}
+  });
   const set=seatsIn(),ok=bots||need(fmt).every(x=>set.has(x));
   if(!ok){
-   if(state==='play'||state==='goal'){paused=state;setState('wait')}
+   if(state==='pause'){paused=pausedFrom;pausedFrom=null;setState('wait')}
+   else if(state==='play'||state==='goal'){paused=state;setState('wait')}
    else if(state==='wait'){if(set.size!==lastN){lastN=set.size;showOv('Sala '+code.toUpperCase(),waitText(),{back:1,bot:1})}}
    else if(state!=='over')setState('wait');
   }else if(state==='wait'){
@@ -397,8 +426,8 @@ function net(){
 }
 setInterval(()=>{
  if(!room)return;const q=n=>Math.round(n*10)/10,q2=n=>Math.round(n*100)/100;
- if(mode==='host')room.presence({r:'h',f:fmt,c:coop?1:0,b:[q(ball.x),q(ball.y)],o:rods.map(r=>q(r.o)),t:rods.map(r=>q2(r.th)),s:score,st:state}).catch(()=>{});
- else if(mode==='guest')room.presence({r:'g',z:seat,o:mine().map(r=>q(r.o)),t:mine().map(r=>q2(r.th))}).catch(()=>{});
+ if(mode==='host')room.presence({r:'h',f:fmt,c:coop?1:0,b:[q(ball.x),q(ball.y)],o:rods.map(r=>q(r.o)),t:rods.map(r=>q2(r.th)),s:score,st:state,pb:pauseBy}).catch(()=>{});
+ else if(mode==='guest')room.presence({r:'g',z:seat,pz:pzc,o:mine().map(r=>q(r.o)),t:mine().map(r=>q2(r.th))}).catch(()=>{});
 },50);
 function men(r,active){
  const c=Math.cos(r.th),sn=Math.sin(r.th);
@@ -452,6 +481,7 @@ function draw(){
 let last=0,acc=0;
 function upCharge(){['kB','tB'].forEach(id=>{const c=chg['b:'+id];$(id).style.setProperty('--p',c?Math.min(1,(performance.now()-c.t)/CH):0)})}
 function loop(t){
+ const pv=(state==='play'||state==='goal');if($('pausebtn').hidden===pv)$('pausebtn').hidden=!pv;
  if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;
  const dt=Math.min(.1,(t-last)/1000||0);last=t;acc+=dt;
  while(acc>=1/60){step();acc-=1/60}
@@ -506,6 +536,7 @@ addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT')return;
  const k=nk(e),lc=mode==='local';
  keys[k]=true;
+ if(!e.repeat&&(k===K.x.pause||k==='Escape')&&(live()||state==='pause')){e.preventDefault();reqPause();return}
  if(k===K.p1.prev||(!lc&&k===K.p2.prev)){cur=sw(mine(),cur,-1);selLockX=mx}
  if(k===K.p1.next||(!lc&&k===K.p2.next)){cur=sw(mine(),cur,1);selLockX=mx}
  if(lc&&k===K.p2.prev)cur2=sw(red,cur2,-1);
@@ -550,7 +581,7 @@ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>{
  mode=(m==='ai2')?'ai':m;seat='B1';fmt=(m==='ai2')?2:1;coop=false;bots=false;cur=mine()[Math.min(2,mine().length-1)];cur2=red[2];start();
 });
 $('again').onclick=()=>start();
-$('back').onclick=()=>{const w=link;link=null;if(w)w.cleanup();room=null;mode='ai';seat='B1';fmt=1;coop=false;bots=false;cur=blue[2];menu()};
+$('back').onclick=()=>{pausedFrom=null;pauseBy='';const w=link;link=null;if(w)w.cleanup();room=null;mode='ai';seat='B1';fmt=1;coop=false;bots=false;cur=blue[2];menu()};
 // Preencha estas duas linhas com os dados do seu projeto no Supabase (Project Settings > API)
 const SUPABASE_URL='https://hsqbppwodwsvugvgfpkc.supabase.co';
 const SUPABASE_KEY='sb_publishable_rW8N3kcT0pAUkFjIdeyBCg_ecukCdyY';
@@ -622,8 +653,10 @@ function goOnline(host,f,cp){
   }
  });
 }
+$('pausebtn').onclick=reqPause;
+$('resumebtn').onclick=reqPause;
 $('keysbtn').onclick=()=>{rebind=null;renderKeys();showOv('Teclas','Clique numa tecla da lista e aperte a nova tecla. Esc cancela. Se a tecla já estiver em uso, as duas trocam.',{keys:1,back:1})};
-$('kreset').onclick=()=>{['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{K[g][a]=KDEF[g][a]}));rebind=null;saveKeys();renderKeys()};
+$('kreset').onclick=()=>{K.x.pause=KDEF.x.pause;['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{K[g][a]=KDEF[g][a]}));rebind=null;saveKeys();renderKeys()};
 $('mk').onclick=()=>goOnline(true,1);
 $('mk2').onclick=()=>goOnline(true,2);
 $('mk3').onclick=()=>goOnline(true,2,true);
@@ -633,7 +666,11 @@ $('fs').onclick=()=>{
  const d=document.documentElement;
  Promise.resolve(d.requestFullscreen&&d.requestFullscreen()).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{});
 };
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(mode==='ai'||mode==='local'))togglePause('')});
 document.addEventListener('fullscreenchange',()=>setTimeout(fit,250));
+if(window.ResizeObserver)new ResizeObserver(()=>fit()).observe($('stage'));
+addEventListener('load',fit);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 menu();fit();requestAnimationFrame(loop);
 </script>
 </body>
