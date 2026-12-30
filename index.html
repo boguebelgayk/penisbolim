@@ -130,6 +130,12 @@ body.touch .dpad{display:block;pointer-events:auto}
 /* a tela de menu e de espera rola com o dedo quando não cabe */
 #ov{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 #ov>*{flex:none}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;text-align:left;width:min(640px,94%)}
+.kgrid h3{margin:0 0 6px;font-size:13px;font-weight:600;color:#d5dde3}
+.krow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;font-size:13px}
+.kb{min-width:92px;padding:6px 10px;border-radius:8px;font-size:13px;background:#fff;color:#111}
+.kb.on{background:#ffd60a}
+@media (max-width:640px){.kgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -140,10 +146,12 @@ body.touch .dpad{display:block;pointer-events:auto}
 <canvas id="c"></canvas>
 <div id="ov"><h2 id="t"></h2><p id="m"></p>
 <div class="row" id="menu"><button data-m="ai">Contra o computador</button><button data-m="ai2">2 contra 2 com o computador</button><button data-m="local">2 jogadores na mesma tela</button><button data-m="online">Online</button></div>
+<div class="row" id="keysrow" hidden><button class="ghost" id="keysbtn">Configurar teclas</button></div>
+<div id="keysui" hidden><div class="kgrid"><div><h3>Teclas principais</h3><div id="kp1"></div></div><div><h3>Segundo jogador (no modo normal, também valem como opção extra)</h3><div id="kp2"></div></div></div><div class="row"><button class="ghost" id="kreset">Restaurar o padrão</button></div></div>
 <div class="row" id="fsrow" hidden><button class="ghost" id="fs">Tela cheia</button></div>
 <div class="row" id="onl" hidden><input id="code" maxlength="6" placeholder="código" autocomplete="off" autocapitalize="characters"><button id="mk">Criar 1 contra 1</button><button id="mk2">Criar 2 contra 2</button><button id="mk3">Eu e um amigo contra o computador</button><button id="jn">Entrar</button></div>
 <div class="row"><button id="botbtn" hidden>Começar agora, computador nas vagas vazias</button><button id="again" hidden>Jogar de novo</button><button class="ghost" id="back" hidden>Voltar ao menu</button></div>
-<small style="opacity:.6;font-size:11px">versão 19 · teclas no menu</small>
+<small style="opacity:.6;font-size:11px">versão 20 · teclas configuráveis</small>
 </div>
 </div></div>
 <section class="pad" id="padR"><div class="btns"><button class="atk small" id="tB">Trás</button><button class="atk" id="kB">Chutar</button></div></section>
@@ -173,7 +181,34 @@ const mine=()=>(mode==='host'||mode==='guest'||(mode==='ai'&&fmt===2))?seatRods(
 const rng=r=>Math.max(40,210-18-(r.n-1)/2*r.g);
 const manY=(r,i)=>240+r.o+(i-(r.n-1)/2)*r.g;
 const clampO=r=>{const m=rng(r);r.o=Math.max(-m,Math.min(m,r.o))};
-const DESK='Computador: mova o mouse para escolher e mexer a barra. Clique esquerdo bate para frente e o direito para trás. Teclado: W/S move, A/D troca de barra, espaço bate para frente, E para trás. No modo 2 jogadores, o segundo usa setas, Enter e Shift. Segure o clique ou a tecla para chutar mais forte.';
+// teclas configuráveis (ficam salvas no navegador)
+const KDEF={p1:{up:'w',down:'s',prev:'a',next:'d',fwd:' ',back:'e'},p2:{up:'ArrowUp',down:'ArrowDown',prev:'ArrowLeft',next:'ArrowRight',fwd:'Enter',back:'Shift'}};
+const K=JSON.parse(JSON.stringify(KDEF));
+const KACTS=[['up','Mover a barra para cima'],['down','Mover a barra para baixo'],['prev','Barra da esquerda'],['next','Barra da direita'],['fwd','Chutar para frente'],['back','Chutar para trás']];
+try{const sv=JSON.parse(localStorage.getItem('penisbolim-keys')||'null');if(sv)['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{if(sv[g]&&typeof sv[g][a]==='string'&&sv[g][a])K[g][a]=sv[g][a]}))}catch(e){}
+function saveKeys(){try{localStorage.setItem('penisbolim-keys',JSON.stringify(K))}catch(e){}}
+const KNAMES={' ':'Espaço',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Shift:'Shift',Control:'Ctrl',Alt:'Alt',Backspace:'Backspace',Tab:'Tab'};
+const knm=k=>KNAMES[k]||(k.length===1?k.toUpperCase():k);
+const nk=e=>e.key.length===1?e.key.toLowerCase():e.key;
+const boundKey=k=>['p1','p2'].some(g=>KACTS.some(([a])=>K[g][a]===k));
+function deskText(){
+ return 'Teclado: '+knm(K.p1.up)+' e '+knm(K.p1.down)+' movem a barra, '+knm(K.p1.prev)+' e '+knm(K.p1.next)+' trocam de barra, '+knm(K.p1.fwd)+' chuta para frente e '+knm(K.p1.back)+' chuta para trás (segure para chutar mais forte). Mouse: clique esquerdo chuta para frente e o direito para trás. No 2 jogadores, o segundo usa '+knm(K.p2.up)+' '+knm(K.p2.down)+' '+knm(K.p2.prev)+' '+knm(K.p2.next)+', '+knm(K.p2.fwd)+' para frente e '+knm(K.p2.back)+' para trás. Vence quem fizer 5 gols.';
+}
+let rebind=null;
+function renderKeys(){
+ ['p1','p2'].forEach(g=>{
+  $('k'+g).innerHTML=KACTS.map(([a,t])=>'<div class="krow"><span>'+t+'</span><button class="kb'+(rebind&&rebind.g===g&&rebind.a===a?' on':'')+'" data-g="'+g+'" data-a="'+a+'">'+(rebind&&rebind.g===g&&rebind.a===a?'Aperte uma tecla…':knm(K[g][a]))+'</button></div>').join('');
+ });
+ document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>{rebind={g:b.dataset.g,a:b.dataset.a};renderKeys()});
+}
+function doRebind(e){
+ const k=nk(e);
+ if(k==='Escape'){rebind=null;renderKeys();return}
+ const {g,a}=rebind;
+ // se a tecla já era usada em outra ação, as duas trocam de tecla
+ ['p1','p2'].forEach(g2=>KACTS.forEach(([a2])=>{if(K[g2][a2]===k&&!(g2===g&&a2===a))K[g2][a2]=K[g][a]}));
+ K[g][a]=k;rebind=null;saveKeys();renderKeys();
+}
 function fit(){
  const st=$('stage'),cw=$('cw'),d=Math.min(devicePixelRatio||1,2);
  portrait=innerHeight>innerWidth;
@@ -182,13 +217,12 @@ function fit(){
  cw.style.width=w+'px';cw.style.height=h+'px';
  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
  const mv=portrait?'Direcional: esquerda e direita movem a barra, cima e baixo trocam de barra.':'Direcional: cima e baixo movem a barra, esquerda e direita trocam de barra.';
- $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':DESK;
+ $('hint').textContent=document.body.classList.contains('touch')?mv+' O botão Chutar bate para frente e o Trás bate para trás.':deskText();
 }
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
-function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('botbtn').hidden=!o.bot;$('ov').style.display='flex'}
+function showOv(t,m,o={}){$('t').textContent=t;$('m').textContent=m;$('menu').hidden=!o.menu;$('fsrow').hidden=!o.menu||!document.fullscreenEnabled;$('keysrow').hidden=!o.menu||document.body.classList.contains('touch');$('keysui').hidden=!o.keys;$('onl').hidden=!o.onl;$('again').hidden=!o.again;$('back').hidden=!o.back;$('botbtn').hidden=!o.bot;$('ov').style.display='flex'}
 const TOUCHMSG='Direcional à esquerda: cima e baixo movem a barra, esquerda e direita trocam de barra. O botão Chutar bate para frente e o pequeno Trás bate para trás. Jogue com o celular deitado! Toque na parte de cima da mesa, no lado esquerdo ou direito, para trocar de barra. Segure o botão Chutar para chutar mais forte.';
-const KEYMSG='Teclado: W e S movem a barra, A e D trocam de barra, ESPAÇO chuta para frente e E chuta para trás (segure para chutar mais forte). Mouse: clique esquerdo chuta para frente e o direito para trás. No 2 jogadores, o segundo usa as setas, ENTER para frente e SHIFT para trás. Vence quem fizer 5 gols.';
-function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:KEYMSG,{menu:1})}
+function menu(){state='menu';showOv('Penisbolim',document.body.classList.contains('touch')?TOUCHMSG:deskText(),{menu:1})}
 function setScore(){$('sb').textContent=score[0];$('sr').textContent=score[1]}
 function winText(t){return mode==='local'?(t?'Vermelho venceu':'Azul venceu'):((seat[0]==='R')===!!t?'Você venceu!':'Você perdeu')}
 function seatsIn(){const set=new Set(['B1']);room.peers().forEach(p=>{if(p.presence.r==='g'&&p.presence.z)set.add(p.presence.z)});return set}
@@ -298,10 +332,10 @@ function mouseFollow(){
 function inputs(){
  dpadApply();mouseFollow();
  const lc=mode==='local';
- if(keys.w||(!lc&&keys.ArrowUp)){cur.o-=5;mT=null}
- if(keys.s||(!lc&&keys.ArrowDown)){cur.o+=5;mT=null}
+ if(keys[K.p1.up]||(!lc&&keys[K.p2.up])){cur.o-=5;mT=null}
+ if(keys[K.p1.down]||(!lc&&keys[K.p2.down])){cur.o+=5;mT=null}
  clampO(cur);
- if(lc){if(keys.ArrowUp)cur2.o-=5;if(keys.ArrowDown)cur2.o+=5;clampO(cur2)}
+ if(lc){if(keys[K.p2.up])cur2.o-=5;if(keys[K.p2.down])cur2.o+=5;clampO(cur2)}
 }
 function step(){
  inputs();
@@ -468,22 +502,23 @@ cv.addEventListener('pointerup',e=>{
 });
 const sw=(list,c,d)=>list[Math.max(0,Math.min(list.length-1,list.indexOf(c)+(list[0].t?-d:d)))];
 addEventListener('keydown',e=>{
+ if(rebind){e.preventDefault();doRebind(e);return}
  if(e.target.tagName==='INPUT')return;
- const k=e.key.length===1?e.key.toLowerCase():e.key,lc=mode==='local';
+ const k=nk(e),lc=mode==='local';
  keys[k]=true;
- if(k==='a'||(!lc&&k==='ArrowLeft')){cur=sw(mine(),cur,-1);selLockX=mx}
- if(k==='d'||(!lc&&k==='ArrowRight')){cur=sw(mine(),cur,1);selLockX=mx}
- if(lc&&k==='ArrowLeft')cur2=sw(red,cur2,-1);
- if(lc&&k==='ArrowRight')cur2=sw(red,cur2,1);
+ if(k===K.p1.prev||(!lc&&k===K.p2.prev)){cur=sw(mine(),cur,-1);selLockX=mx}
+ if(k===K.p1.next||(!lc&&k===K.p2.next)){cur=sw(mine(),cur,1);selLockX=mx}
+ if(lc&&k===K.p2.prev)cur2=sw(red,cur2,-1);
+ if(lc&&k===K.p2.next)cur2=sw(red,cur2,1);
  if(live()&&!e.repeat){
-  if(k===' '||(!lc&&k==='Enter'))chStart('k:'+k,cur,1);
-  if(k==='e'||(!lc&&k==='Shift'))chStart('k:'+k,cur,-1);
-  if(lc&&k==='Enter')chStart('k2:'+k,cur2,1);
-  if(lc&&k==='Shift')chStart('k2:'+k,cur2,-1);
+  if(k===K.p1.fwd||(!lc&&k===K.p2.fwd))chStart('k:'+k,cur,1);
+  if(k===K.p1.back||(!lc&&k===K.p2.back))chStart('k:'+k,cur,-1);
+  if(lc&&k===K.p2.fwd)chStart('k2:'+k,cur2,1);
+  if(lc&&k===K.p2.back)chStart('k2:'+k,cur2,-1);
  }
- if(live()&&(k===' '||k.startsWith('Arrow')||k==='Enter'))e.preventDefault();
+ if(live()&&boundKey(k))e.preventDefault();
 });
-addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;chEnd('k:'+k);chEnd('k2:'+k)});
+addEventListener('keyup',e=>{const k=nk(e);keys[k]=false;chEnd('k:'+k);chEnd('k2:'+k)});
 addEventListener('blur',chAll);
 // direcional: cima e baixo movem a barra, esquerda e direita trocam de barra
 let autoUntil=0,dpDir='',dpHold=0,swHold=0,dpId=null;
@@ -587,6 +622,8 @@ function goOnline(host,f,cp){
   }
  });
 }
+$('keysbtn').onclick=()=>{rebind=null;renderKeys();showOv('Teclas','Clique numa tecla da lista e aperte a nova tecla. Esc cancela. Se a tecla já estiver em uso, as duas trocam.',{keys:1,back:1})};
+$('kreset').onclick=()=>{['p1','p2'].forEach(g=>KACTS.forEach(([a])=>{K[g][a]=KDEF[g][a]}));rebind=null;saveKeys();renderKeys()};
 $('mk').onclick=()=>goOnline(true,1);
 $('mk2').onclick=()=>goOnline(true,2);
 $('mk3').onclick=()=>goOnline(true,2,true);
